@@ -4,11 +4,7 @@
 
 A psychedelic, fluid lyric style for Folia, by [kisu-nitai](https://github.com/kisu-nitai). Named after Cocteau Twins and made for *Heaven or Las Vegas*; it works with any song. Unofficial: not affiliated with the band.
 
-[![animated-line](https://github.com/readme-SVG/animated-line/blob/main/STORAGE/line-svg-FF0000.svg)](https://github.com/readme-SVG/animated-line)
-
 ![Preview](preview.jpg)
-
-[![animated-line](https://github.com/readme-SVG/animated-line/blob/main/STORAGE/line-svg-FF0000.svg)](https://github.com/readme-SVG/animated-line)
 
 ## Install
 1. Copy the `cocteau-dreams` folder into `%APPDATA%\Folia\mods\`.
