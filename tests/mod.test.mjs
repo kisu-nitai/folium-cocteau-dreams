@@ -555,9 +555,9 @@ test('Heavitas is gone: the lyric font is the Folia Font tab font only', () => {
 });
 
 
-test('release identity: Cocteau Dreams 1.0.0 by kisu-nitai, with preview and description', () => {
+test('release identity: Cocteau Dreams 1.0.1 by kisu-nitai, with preview and description', () => {
   const m = JSON.parse(readFileSync(new URL('../mod.json', import.meta.url), 'utf8'));
-  assert.deepEqual([m.id, m.name, m.version, m.author, m.preview], ['cocteau-dreams', 'Cocteau Dreams', '1.0.0', 'kisu-nitai', 'preview.jpg']);
+  assert.deepEqual([m.id, m.name, m.version, m.author, m.preview], ['cocteau-dreams', 'Cocteau Dreams', '1.0.1', 'kisu-nitai', 'preview.jpg']);
   for (const k of ['Intense', 'Heavitas', 'Heaven or Las Vegas', 'Cocteau Twins']) assert.ok(m.description.includes(k), k);
   assert.ok(m.description.length < 700);
   assert.ok(readFileSync(new URL('../preview.jpg', import.meta.url)).length > 1000);
@@ -603,6 +603,6 @@ test('stats show mod and Folia versions; license is MIT', async () => {
   ctx.every = (ms, fn) => { fn(); return () => {}; };
   mountCocteau(folium, doc.createElement('div'), ctx);
   await wait(); tick(ctx, 3);
-  assert.ok(made.some((e) => /Cocteau Dreams 1\.0\.0 · Folia 9\.9\.9/.test(e.textContent || '')));
+  assert.ok(made.some((e) => /Cocteau Dreams 1\.0\.1 · Folia 9\.9\.9/.test(e.textContent || '')));
   assert.match(readFileSync(new URL('../LICENSE', import.meta.url), 'utf8'), /^MIT License[\s\S]*kisu-nitai/);
 });
