@@ -19,7 +19,7 @@
 
 ## Data and privacy
 - No network requests and no telemetry. Nothing leaves your computer.
-- The `filesystem.data` permission is used only for the optional command that lets you pick your own cover image; the mod stores just the grant that remembers your choice.
+- The `filesystem.data` permission is used only for the optional command that lets you pick your own cover image; the mod stores just the grant that remembers your choice, and releases it when you replace or clear the cover.
 
 ## Documentation and preview
 - The Spanish, English and Chinese readmes were written with AI. The Chinese one is a machine translation the author cannot proofread.

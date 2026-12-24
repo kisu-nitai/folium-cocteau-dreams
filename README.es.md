@@ -15,6 +15,8 @@ Estilo de letra psicodélico y fluido para Folia, por [kisu-nitai](https://githu
 
 En Mods → Settings hay dos comandos: elegir una portada propia o volver a la de la canción. Los colores de la imagen se aplican siempre; la imagen se ve con *Mostrar portada* activado.
 
+Limitación conocida: la exportación de video usa la portada de la canción, no la imagen elegida.
+
 ## Fuente recomendada
 **Heavitas**, elegida en la pestaña Fuente de Folia. No viene incluida.
 

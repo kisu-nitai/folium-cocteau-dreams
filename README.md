@@ -15,6 +15,8 @@ A psychedelic, fluid lyric style for Folia, by [kisu-nitai](https://github.com/k
 
 Two commands under Mods → Settings let you pick your own cover image or go back to the song's. The image's colours always apply; the image itself shows with *Show cover* on.
 
+Known limitation: video export uses the song cover, not your chosen image.
+
 ## Recommended font
 **Heavitas**, selected in Folia's Font tab. It is not included.
 

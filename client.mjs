@@ -6,6 +6,7 @@ import { SETTINGS } from './lib/settings.mjs';
 
 const MOD_ID = 'cocteau-dreams';
 const BRAND = 'Cocteau Dreams';
+const GRANT_KEY = 'coverGrant'; // storage key: the host file grant of the chosen cover
 
 export function createShared() {
   const listeners = new Set();
@@ -19,6 +20,25 @@ export function createShared() {
 
 export default function activate(folium) {
   const shared = createShared();
+  const warn = (what, e) => folium.log?.warn?.(`${MOD_ID}: ${what}: ${e && e.message}`);
+
+  // Cover reads and writes run one at a time, so a slow startup restore or a second command
+  // can never overwrite a newer choice or leave a grant behind.
+  let queue = Promise.resolve();
+  const serial = (job) => {
+    const run = queue.then(job);
+    queue = run.catch(() => {});
+    return run;
+  };
+  // The host keeps a grant until it is released; deleting our storage key is not enough.
+  const release = async (grantId) => {
+    if (!grantId) return;
+    try {
+      await folium.ui.releaseFile(grantId);
+    } catch (e) {
+      warn('could not release a cover file grant', e);
+    }
+  };
 
   folium.registries.visualizers.register({
     id: 'lyric',
@@ -38,33 +58,42 @@ export default function activate(folium) {
     run: async () => {
       const f = await folium.ui.pickFile({ accept: 'image', persist: true });
       if (!f) return { message: 'Cancelled' };
-      if (f.grantId) await folium.storage.set('coverGrant', f.grantId);
-      shared.setCover(f.url);
-      return { message: `Cover set: ${f.name}` };
+      return serial(async () => {
+        let oldId;
+        try {
+          oldId = await folium.storage.get(GRANT_KEY);
+          if (f.grantId) await folium.storage.set(GRANT_KEY, f.grantId);
+          else await folium.storage.delete(GRANT_KEY);
+        } catch (e) {
+          if (f.grantId !== oldId) await release(f.grantId); // not saved: keep the old cover
+          throw e;
+        }
+        shared.setCover(f.url);
+        if (oldId !== f.grantId) await release(oldId);
+        return { message: `Cover set: ${f.name}` };
+      });
     },
   });
   folium.registries.commands.register({
     id: 'clear-cover',
     label: { en: `${BRAND}: use the song cover again`, es: `${BRAND}: volver a la portada de la canción` },
     description: { en: 'Go back to the song cover (visible with Show cover on).', es: 'Vuelve a la portada de la canción (visible con Mostrar portada activado).' },
-    run: async () => {
-      await folium.storage.delete('coverGrant');
+    run: () => serial(async () => {
+      const oldId = await folium.storage.get(GRANT_KEY);
+      await folium.storage.delete(GRANT_KEY);
       shared.setCover(null);
+      await release(oldId);
       return { message: 'Using the song cover' };
-    },
+    }),
   });
 
   if (folium.env && folium.env.context === 'main') {
-    (async () => {
-      try {
-        const gid = await folium.storage.get('coverGrant');
-        if (gid) {
-          const f = await folium.ui.restoreFile(gid);
-          if (f) shared.setCover(f.url);
-        }
-      } catch (e) {
-        folium.log?.warn?.(`${MOD_ID}: could not restore the chosen cover: ${e && e.message}`);
-      }
-    })();
+    serial(async () => {
+      const gid = await folium.storage.get(GRANT_KEY);
+      if (!gid) return;
+      const f = await folium.ui.restoreFile(gid);
+      if (f) shared.setCover(f.url);
+      else await folium.storage.delete(GRANT_KEY); // the file is gone: forget the stale id
+    }).catch((e) => warn('could not restore the chosen cover', e));
   }
 }

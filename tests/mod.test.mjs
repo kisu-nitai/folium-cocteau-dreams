@@ -555,9 +555,9 @@ test('Heavitas is gone: the lyric font is the Folia Font tab font only', () => {
 });
 
 
-test('release identity: Cocteau Dreams 1.0.1 by kisu-nitai, with preview and description', () => {
+test('release identity: Cocteau Dreams 1.0.2 by kisu-nitai, with preview and description', () => {
   const m = JSON.parse(readFileSync(new URL('../mod.json', import.meta.url), 'utf8'));
-  assert.deepEqual([m.id, m.name, m.version, m.author, m.preview], ['cocteau-dreams', 'Cocteau Dreams', '1.0.1', 'kisu-nitai', 'preview.jpg']);
+  assert.deepEqual([m.id, m.name, m.version, m.author, m.preview], ['cocteau-dreams', 'Cocteau Dreams', '1.0.2', 'kisu-nitai', 'preview.jpg']);
   for (const k of ['Intense', 'Heavitas', 'Heaven or Las Vegas', 'Cocteau Twins']) assert.ok(m.description.includes(k), k);
   assert.ok(m.description.length < 700);
   assert.ok(readFileSync(new URL('../preview.jpg', import.meta.url)).length > 1000);
@@ -603,6 +603,67 @@ test('stats show mod and Folia versions; license is MIT', async () => {
   ctx.every = (ms, fn) => { fn(); return () => {}; };
   mountCocteau(folium, doc.createElement('div'), ctx);
   await wait(); tick(ctx, 3);
-  assert.ok(made.some((e) => /Cocteau Dreams 1\.0\.1 · Folia 9\.9\.9/.test(e.textContent || '')));
+  assert.ok(made.some((e) => /Cocteau Dreams 1\.0\.2 · Folia 9\.9\.9/.test(e.textContent || '')));
   assert.match(readFileSync(new URL('../LICENSE', import.meta.url), 'utf8'), /^MIT License[\s\S]*kisu-nitai/);
+});
+
+// Stand-in for the host's file grants and data file; it survives a "restart" (a new activate()).
+function coverHost() {
+  const data = new Map(); const grants = new Set(); const released = []; const picks = [];
+  const handle = (id) => ({ url: `blob:${id}`, name: `${id}.png`, grantId: id });
+  const boot = () => {
+    const { folium, reg, logs } = makeFolium();
+    folium.storage = { get: async (k) => data.get(k), set: async (k, v) => { data.set(k, v); }, delete: async (k) => { data.delete(k); } };
+    folium.ui = {
+      pickFile: async () => { const id = picks.shift(); if (!id) return null; grants.add(id); return handle(id); },
+      restoreFile: async (id) => (grants.has(id) ? handle(id) : null),
+      releaseFile: async (id) => { released.push(id); grants.delete(id); },
+    };
+    activate(folium);
+    const run = (id) => reg.commands.find((c) => c.id === id).run();
+    return { folium, reg, logs, pick: () => run('pick-cover'), clear: () => run('clear-cover') };
+  };
+  return { data, grants, released, picks, boot };
+}
+
+test('cover grants: A, cancel, B, restart, clear release each replaced grant exactly once', async () => {
+  const host = coverHost();
+  let app = host.boot();
+  host.picks.push('A'); await app.pick();
+  assert.deepEqual(host.released, []);
+  await app.pick(); // cancelled
+  assert.equal(host.data.get('coverGrant'), 'A'); assert.deepEqual(host.released, []);
+  host.picks.push('B'); await app.pick();
+  assert.deepEqual(host.released, ['A']);
+  app = host.boot(); await wait();
+  assert.equal(host.data.get('coverGrant'), 'B'); assert.deepEqual(host.released, ['A']);
+  await app.clear();
+  assert.deepEqual(host.released, ['A', 'B']);
+  await app.clear(); host.boot(); await wait();
+  assert.deepEqual(host.released, ['A', 'B']);
+  assert.equal(host.grants.size, 0); assert.equal(host.data.size, 0);
+});
+
+test('cover grants: a failed save releases only the new grant', async () => {
+  const host = coverHost(); const app = host.boot();
+  host.picks.push('A'); await app.pick();
+  app.folium.storage.set = async () => { throw new Error('disk'); };
+  host.picks.push('B'); await assert.rejects(app.pick(), /disk/);
+  assert.deepEqual(host.released, ['B']); assert.deepEqual([...host.grants], ['A']);
+  assert.equal(host.data.get('coverGrant'), 'A');
+});
+
+test('cover grants: clearing during a slow startup restore wins; stale ids and release errors are handled', async () => {
+  const host = coverHost();
+  host.data.set('coverGrant', 'A'); host.grants.add('A');
+  let app = host.boot();
+  await app.clear(); await wait();
+  assert.deepEqual(host.released, ['A']); assert.equal(host.data.size, 0);
+  host.data.set('coverGrant', 'gone'); host.boot(); await wait();
+  assert.equal(host.data.size, 0);
+  app = host.boot();
+  host.picks.push('C'); await app.pick();
+  app.folium.ui.releaseFile = async () => { throw new Error('ipc'); };
+  await app.clear();
+  assert.equal(host.data.size, 0); assert.ok(app.logs.warn.some((m) => /release/.test(m)));
 });
